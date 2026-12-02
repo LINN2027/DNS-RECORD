@@ -4,25 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cloudflare DNS Manager Pro</title>
-  <!-- Favicon -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%234f46e5' d='M64 32C28.7 32 0 60.7 0 96v64c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V96c0-35.3-28.7-64-64-64H64zM344 152a24 24 0 1 1 0-48 24 24 0 1 1 0 48zm104-24a24 24 0 1 1 -48 0 24 24 0 1 1 48 0zM64 288c-35.3 0-64 28.7-64 64v64c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V352c0-35.3-28.7-64-64-64H64zM344 408a24 24 0 1 1 0-48 24 24 0 1 1 0 48zm104-24a24 24 0 1 1 -48 0 24 24 0 1 1 48 0z'/%3E%3C/svg%3E">
   
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
-      darkMode: 'class',
-    }
-    // Theme setup based on LocalStorage
+    tailwind.config = { darkMode: 'class' }
     if (localStorage.theme === 'light') {
       document.documentElement.classList.remove('dark');
     } else {
       document.documentElement.classList.add('dark');
-      localStorage.theme = 'dark'; // default to dark
+      localStorage.theme = 'dark';
     }
   </script>
 
-  <!-- FontAwesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
@@ -31,6 +25,8 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #71717a; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #4f46e5; }
+    .checkbox-custom:checked + .checkbox-box { background-color: #4f46e5; border-color: #4f46e5; }
+    .checkbox-custom:checked + .checkbox-box::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; color: white; font-size: 10px; }
   </style>
  </head>
  <body class="bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen flex flex-col transition-colors duration-300">
@@ -67,22 +63,30 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-3 max-w-sm w-full px-4 pointer-events-none"></div>
 
-  <!-- Settings Modal (Menu) -->
+  <!-- Bulk Action Bar -->
+  <div id="bulkActions" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[55] bg-zinc-900 dark:bg-zinc-800 border border-zinc-700 rounded-2xl px-4 py-2.5 flex items-center gap-4 shadow-2xl transition-all duration-300">
+    <span id="bulkCount" class="text-white text-sm font-medium whitespace-nowrap">0 selected</span>
+    <div class="w-px h-6 bg-zinc-700"></div>
+    <button onclick="bulkDelete()" class="text-red-400 hover:text-red-300 text-sm font-medium flex items-center gap-1.5 transition">
+      <i class="fa-solid fa-trash-can"></i> Delete
+    </button>
+    <button onclick="clearSelection()" class="text-zinc-400 hover:text-white transition p-1" title="Clear selection">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- Settings Modal -->
   <div id="settingsModal" class="fixed inset-0 z-50 bg-zinc-900/50 dark:bg-zinc-950/80 backdrop-blur-sm hidden items-start justify-center pt-10 pb-10 overflow-y-auto opacity-0 transition-opacity duration-300">
     <div id="settingsCard" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 max-w-2xl w-full mx-4 shadow-2xl transform -translate-y-10 transition-transform duration-300">
       
-      <!-- Settings Header with Dark Mode Toggle -->
       <div class="flex items-center justify-between mb-6">
         <h2 class="text-xl font-bold flex items-center gap-2 text-zinc-800 dark:text-white">
           <i class="fa-solid fa-gears text-indigo-500 dark:text-indigo-400"></i> Settings
         </h2>
         <div class="flex items-center gap-2">
-          <!-- Dark/Light Mode Toggle Button inside Menu -->
           <button onclick="toggleTheme()" class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 w-8 h-8 rounded-full transition flex items-center justify-center" title="Toggle Dark/Light Mode">
             <i id="themeIcon" class="fa-solid fa-moon"></i>
           </button>
-          
-          <!-- Close Modal Button -->
           <button onclick="toggleSettings()" class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 w-8 h-8 rounded-full transition flex items-center justify-center">
             <i class="fa-solid fa-xmark"></i>
           </button>
@@ -95,19 +99,28 @@
           <label class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2 uppercase tracking-wider">Cloudflare Worker Link (URL)</label>
           <div class="relative">
             <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"><i class="fa-solid fa-link"></i></span> 
-            <input type="text" id="configWorkerUrl" placeholder="https://your-worker.username.workers.dev" class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl pl-9 pr-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 dark:focus:border-indigo-500 transition">
+            <input type="text" id="configWorkerUrl" placeholder="https://your-worker.username.workers.dev" class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl pl-9 pr-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 transition">
           </div>
           <p class="text-[10px] text-zinc-500 mt-1.5"><i class="fa-solid fa-circle-info"></i> သင် Deploy လုပ်ထားသော Worker Link ကို ထည့်ပါ။ အနောက်ဆုံးတွင် '/' မပါရပါ။</p>
         </div>
 
-        <!-- API Token (Global) -->
+        <!-- API Token -->
         <div class="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800">
           <label class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2 uppercase tracking-wider">Global API Token</label>
           <div class="relative">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"> <i class="fa-solid fa-key"></i> </span> 
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"><i class="fa-solid fa-key"></i></span> 
             <input type="password" id="configApiToken" placeholder="cfut_..." class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl pl-9 pr-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 transition">
           </div>
-          <p class="text-[10px] text-zinc-500 mt-1.5"><i class="fa-solid fa-circle-info"></i> DNS Edit လုပ်ခွင့်ရှိသော API Token (Domain အားလုံးအတွက်တစ်ခုတည်းသုံးရန်)</p>
+          <p class="text-[10px] text-zinc-500 mt-1.5"><i class="fa-solid fa-circle-info"></i> DNS Edit လုပ်ခွင့်ရှိသော API Token</p>
+        </div>
+
+        <!-- Test Connection -->
+        <div class="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+          <label class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2 uppercase tracking-wider">Connection Test</label>
+          <button onclick="testConnection()" id="testConnBtn" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-medium px-4 py-2.5 rounded-xl transition shadow-lg shadow-cyan-600/20 active:scale-95 flex items-center justify-center gap-2">
+            <i class="fa-solid fa-plug"></i> Test Connection
+          </button>
+          <div id="testResult" class="hidden mt-3 p-3 rounded-xl text-xs flex items-start gap-2"></div>
         </div>
 
         <!-- Add New Domain -->
@@ -115,23 +128,32 @@
           <label class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2 uppercase tracking-wider">Domains & Zone IDs</label>
           <div class="flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
-              <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"> <i class="fa-solid fa-font"></i> </span>
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"><i class="fa-solid fa-font"></i></span>
               <input type="text" id="newDomainName" placeholder="Domain (e.g. site.com)" class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl pl-9 pr-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-cyan-500 transition">
             </div>
             <div class="relative flex-1">
-              <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"> <i class="fa-solid fa-fingerprint"></i> </span>
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"><i class="fa-solid fa-fingerprint"></i></span>
               <input type="text" id="newZoneId" placeholder="Zone ID (e.g. 7d8f...)" class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl pl-9 pr-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-cyan-500 transition">
             </div>
             <button onclick="addNewDomain()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-cyan-600/20 shrink-0"><i class="fa-solid fa-plus mr-1"></i> Add Zone</button>
           </div>
           
-          <!-- Domain Tags List -->
           <div class="mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800">
             <p class="text-[10px] text-zinc-500 mb-2 uppercase tracking-wider">Saved Domains:</p>
-            <div id="savedDomainsList" class="flex flex-wrap gap-2">
-              <!-- Tags generated by JS -->
-            </div>
+            <div id="savedDomainsList" class="flex flex-wrap gap-2"></div>
           </div>
+        </div>
+
+        <!-- Auto-refresh -->
+        <div class="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+          <label class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2 uppercase tracking-wider">Auto-refresh</label>
+          <select id="autoRefreshSelect" onchange="saveAutoRefresh()" class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 transition">
+            <option value="0">Off</option>
+            <option value="30000">Every 30 seconds</option>
+            <option value="60000">Every 1 minute</option>
+            <option value="300000">Every 5 minutes</option>
+          </select>
+          <p class="text-[10px] text-zinc-500 mt-1.5"><i class="fa-solid fa-circle-info"></i> Tab ဖွင့်ထားချိန်တွင်သာ refresh လုပ်ပါမည်။</p>
         </div>
       </div>
 
@@ -157,9 +179,7 @@
       </div>
      </div>
      
-     <!-- Domain Switcher & Controls -->
      <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
-      <!-- Domain Select Dropdown -->
       <div class="relative w-full sm:w-48">
        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"><i class="fa-solid fa-globe"></i></span>
        <select id="activeDomainSelect" onchange="switchDomain()" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg pl-9 pr-8 py-1.5 text-sm text-zinc-700 dark:text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer transition">
@@ -186,10 +206,8 @@
 
   <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex flex-col">
    
-   <!-- Workspace Status -->
    <div id="statusMessage" class="hidden mb-6 p-4 rounded-xl text-sm flex items-center gap-3 border font-medium"></div>
 
-   <!-- Setup Prompt -->
    <div id="setupPrompt" class="flex-1 flex flex-col items-center justify-center text-center py-20">
       <div class="w-20 h-20 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center text-zinc-400 dark:text-zinc-600 text-4xl mb-4 border border-zinc-200 dark:border-zinc-800 transition shadow-sm">
         <i class="fa-solid fa-screwdriver-wrench"></i>
@@ -201,10 +219,8 @@
       </button>
    </div>
 
-   <!-- Main Workspace -->
    <div id="workspace" class="hidden grid-cols-1 lg:grid-cols-3 gap-6 relative">
      
-     <!-- Left: Record Form -->
      <div class="lg:col-span-1">
       <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl sticky top-24 transition">
        <div class="flex items-center justify-between mb-6">
@@ -228,7 +244,7 @@
             <option value="TXT">TXT</option>
             <option value="MX">MX</option>
           </optgroup>
-          <optgroup label="Advanced (All CF Types)">
+          <optgroup label="Advanced">
             <option value="CAA">CAA</option>
             <option value="CERT">CERT</option>
             <option value="DNSKEY">DNSKEY</option>
@@ -250,12 +266,12 @@
 
         <div>
          <label class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">Name (@ or subdomain)</label>
-         <input type="text" id="recordName" required placeholder="@" class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition">
+         <input type="text" id="recordName" required placeholder="@" class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 focus:border-indigo-500 transition">
         </div>
 
         <div>
          <label id="contentLabel" class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">Content / Value</label>
-         <textarea id="recordContent" required rows="2" placeholder="192.0.2.1" class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-800 dark:text-zinc-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 resize-none transition"></textarea>
+         <textarea id="recordContent" required rows="2" placeholder="192.0.2.1" class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-800 dark:text-zinc-100 focus:border-indigo-500 resize-none transition"></textarea>
         </div>
 
         <div id="mxPriorityField" class="hidden">
@@ -276,7 +292,6 @@
          <div id="proxySection" class="flex flex-col justify-end pb-1">
           <label class="flex items-center gap-2 cursor-pointer group">
            <div class="relative">
-            <!-- Proxy Default OFF -->
             <input type="checkbox" id="recordProxy" class="sr-only">
             <div class="block bg-zinc-300 dark:bg-zinc-800 w-10 h-6 rounded-full border border-zinc-400 dark:border-zinc-700 transition proxy-bg"></div>
             <div class="dot absolute left-1 top-1 bg-white dark:bg-zinc-400 w-4 h-4 rounded-full transition shadow-sm proxy-dot"></div>
@@ -297,24 +312,28 @@
       </div>
      </div>
 
-     <!-- Right: Records Table -->
      <div class="lg:col-span-2 space-y-4 flex flex-col h-[calc(100vh-10rem)]">
       
       <!-- Toolbar -->
-      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-4 items-center justify-between shrink-0 transition">
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3 items-center justify-between shrink-0 transition">
        <div class="relative w-full sm:flex-1">
         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400 dark:text-zinc-500"><i class="fa-solid fa-search text-sm"></i></span>
-        <input type="text" id="searchInput" oninput="displayRecords()" placeholder="Search records..." class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl pl-9 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-200 focus:border-cyan-500 transition">
+        <input type="text" id="searchInput" oninput="debouncedSearch()" placeholder="Search records..." class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl pl-9 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-200 focus:border-cyan-500 transition">
        </div>
        <div class="flex items-center gap-2 w-full sm:w-auto">
-        <select id="filterType" onchange="displayRecords()" class="w-full sm:w-auto bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-800 dark:text-zinc-200 focus:border-cyan-500 transition">
+        <select id="filterType" onchange="displayRecords()" class="bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-800 dark:text-zinc-200 focus:border-cyan-500 transition">
          <option value="ALL">All Types</option>
-         <!-- JS will populate options based on current data -->
         </select>
+        <button onclick="exportRecords()" class="bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 hover:border-cyan-500 hover:text-cyan-600 dark:hover:text-cyan-400 rounded-xl px-3 py-2 text-sm text-zinc-700 dark:text-zinc-300 transition" title="Export JSON">
+          <i class="fa-solid fa-download"></i>
+        </button>
+        <button onclick="document.getElementById('importFile').click()" class="bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 hover:border-cyan-500 hover:text-cyan-600 dark:hover:text-cyan-400 rounded-xl px-3 py-2 text-sm text-zinc-700 dark:text-zinc-300 transition" title="Import JSON">
+          <i class="fa-solid fa-upload"></i>
+        </button>
+        <input type="file" id="importFile" accept=".json,application/json" onchange="importRecords(event)" class="hidden">
        </div>
       </div>
 
-      <!-- Table Container -->
       <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-1 overflow-hidden shadow-xl flex flex-col flex-1 transition">
        
        <div class="p-4 px-5 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800/60 bg-white dark:bg-zinc-900 shrink-0">
@@ -324,30 +343,31 @@
         <span id="recordCountBadge" class="bg-indigo-100 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 text-indigo-600 dark:text-indigo-400 px-3 py-1 rounded-full text-xs font-mono font-semibold transition-all">0</span>
        </div>
 
-       <!-- Loading state -->
        <div id="loadingState" class="hidden flex-1 flex-col items-center justify-center gap-3">
         <div class="w-10 h-10 border-4 border-indigo-200 dark:border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
         <p class="text-xs text-zinc-500 animate-pulse" id="loadingText">Fetching records...</p>
        </div>
 
-       <!-- Table Scroll Area -->
        <div class="overflow-x-auto flex-1 h-full relative">
         <table class="w-full text-left border-collapse">
          <thead class="sticky top-0 bg-zinc-50/95 dark:bg-zinc-950/95 backdrop-blur z-10 shadow-sm transition">
           <tr class="text-[10px] text-zinc-500 uppercase tracking-widest">
-           <th class="py-3 px-5 font-semibold">Type</th>
-           <th class="py-3 px-5 font-semibold">Name</th>
-           <th class="py-3 px-5 font-semibold">Content / Target</th>
-           <th class="py-3 px-5 font-semibold text-center">Proxy</th>
-           <th class="py-3 px-5 font-semibold text-right">Actions</th>
+           <th class="py-3 px-3 w-8">
+            <label class="cursor-pointer inline-flex items-center">
+              <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll()" class="checkbox-custom sr-only">
+              <span class="checkbox-box w-4 h-4 border-2 border-zinc-400 dark:border-zinc-600 rounded flex items-center justify-center transition"></span>
+            </label>
+           </th>
+           <th class="py-3 px-3 font-semibold">Type</th>
+           <th class="py-3 px-3 font-semibold">Name</th>
+           <th class="py-3 px-3 font-semibold">Content / Target</th>
+           <th class="py-3 px-3 font-semibold text-center">Proxy</th>
+           <th class="py-3 px-3 font-semibold text-right">Actions</th>
           </tr>
          </thead>
-         <tbody id="dnsTableBody" class="divide-y divide-zinc-100 dark:divide-zinc-800/50 text-sm">
-          <!-- Rows JS injection -->
-         </tbody>
+         <tbody id="dnsTableBody" class="divide-y divide-zinc-100 dark:divide-zinc-800/50 text-sm"></tbody>
         </table>
 
-        <!-- Empty State -->
         <div id="emptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-900 transition">
          <i class="fa-solid fa-ghost text-4xl mb-3 text-zinc-300 dark:text-zinc-700"></i>
          <p class="text-sm">No records found.</p>
@@ -360,21 +380,36 @@
    </div>
   </main>
 
-  <script {csp-guard}>
-    // Variables
+  <script>
+    // ============ Variables ============
     let appWorkerUrl = "";
     let globalToken = "";
     let savedDomains = []; 
     let activeZoneId = "";
     let dnsRecords = [];
+    let selectedIds = new Set();
+    let searchDebounceTimer = null;
+    let autoRefreshTimer = null;
+
+    // ============ Security Helper ============
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
 
     window.onload = function() {
       initTheme();
       adjustFormFields();
       loadDataFromStorage();
+      loadAutoRefreshSetting();
     };
 
-    // Dark / Light Theme Logic
+    // ============ Theme ============
     function toggleTheme() {
       const html = document.documentElement;
       const icon = document.getElementById('themeIcon');
@@ -390,31 +425,27 @@
     }
 
     function initTheme() {
-      const html = document.documentElement;
       const icon = document.getElementById('themeIcon');
-      if (html.classList.contains('dark')) {
+      if (document.documentElement.classList.contains('dark')) {
         icon.className = "fa-solid fa-moon text-indigo-400";
       } else {
         icon.className = "fa-solid fa-sun text-amber-500";
       }
     }
 
-    // Toggle Settings Modal
+    // ============ Settings Modal ============
     function toggleSettings() {
       const modal = document.getElementById('settingsModal');
       const card = document.getElementById('settingsCard');
       
       if (modal.classList.contains('hidden')) {
-        // Open
         modal.classList.remove('hidden');
         modal.classList.add('flex');
-        // Small delay for transition
         setTimeout(() => {
           modal.classList.remove('opacity-0');
           card.classList.remove('-translate-y-10');
         }, 10);
       } else {
-        // Close
         modal.classList.add('opacity-0');
         card.classList.add('-translate-y-10');
         setTimeout(() => {
@@ -424,7 +455,7 @@
       }
     }
 
-    // Load Data
+    // ============ Load Data ============
     function loadDataFromStorage() {
       const storedUrl = localStorage.getItem('cf_pro_worker_url');
       const storedToken = localStorage.getItem('cf_pro_token');
@@ -457,7 +488,6 @@
       }
     }
 
-    // Check if App has required core config
     function checkSetupState() {
       const prompt = document.getElementById('setupPrompt');
       const workspace = document.getElementById('workspace');
@@ -473,7 +503,7 @@
       }
     }
 
-    // Save URL & Token from Settings
+    // ============ Save Core Settings ============
     function saveCoreSettings() {
       let url = document.getElementById('configWorkerUrl').value.trim();
       let token = document.getElementById('configApiToken').value.trim();
@@ -496,7 +526,107 @@
       }
     }
 
-    // Add Domain
+    // ============ Test Connection ============
+    async function testConnection() {
+      const btn = document.getElementById('testConnBtn');
+      const result = document.getElementById('testResult');
+      
+      let url = document.getElementById('configWorkerUrl').value.trim();
+      const token = document.getElementById('configApiToken').value.trim();
+      const zoneId = document.getElementById('activeDomainSelect').value || activeZoneId;
+      
+      if (url.endsWith('/')) url = url.slice(0, -1);
+      
+      result.classList.add('hidden');
+      result.className = 'hidden mt-3 p-3 rounded-xl text-xs flex items-start gap-2';
+      
+      if (!url) {
+        result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/20';
+        result.innerHTML = '<i class="fa-solid fa-circle-xmark mt-0.5"></i><div><strong>Worker URL မရှိပါ</strong><br/>Settings ထဲမှာ Worker Link ထည့်ပါ။</div>';
+        return;
+      }
+      if (!token) {
+        result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/20';
+        result.innerHTML = '<i class="fa-solid fa-circle-xmark mt-0.5"></i><div><strong>API Token မရှိပါ</strong><br/>Settings ထဲမှာ Token ထည့်ပါ။</div>';
+        return;
+      }
+      if (!zoneId) {
+        result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20';
+        result.innerHTML = '<i class="fa-solid fa-triangle-exclamation mt-0.5"></i><div><strong>Zone ID မရွေးရသေးပါ</strong><br/>Domain တစ်ခု ရွေးပါ သို့မဟုတ် ထည့်ပါ။ (Worker URL + Token ကို စစ်ဆေးနေသည်...)</div>';
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Testing...';
+
+      try {
+        const testUrl = `${url}/records?page=1`;
+        const headers = {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        };
+        if (zoneId) headers['X-Zone-Id'] = zoneId;
+
+        const response = await fetch(testUrl, { method: 'GET', headers });
+        const data = await response.json().catch(() => ({}));
+
+        if (response.ok && data.success) {
+          result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-cyan-100 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-500/20';
+          result.innerHTML = `<i class="fa-solid fa-circle-check mt-0.5"></i><div><strong>အားလုံး အဆင်ပြေပါတယ်! ✅</strong><br/>Worker ရောက်တယ်၊ Token မှန်တယ်၊ Zone ကို access ရတယ်။<br/><span class="opacity-70">Records: ${data.result?.length ?? 0} (page 1)</span></div>`;
+          updateConnectionStatus("Active", "cyan");
+        } else if (response.status === 401 || response.status === 403) {
+          result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/20';
+          result.innerHTML = `<i class="fa-solid fa-circle-xmark mt-0.5"></i><div><strong>Token မမှန်ပါ (${response.status})</strong><br/>API Token ကို ပြန်စစ်ပါ။ DNS Edit permission ရှိရမည်။</div>`;
+        } else if (response.status === 404) {
+          result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/20';
+          result.innerHTML = `<i class="fa-solid fa-circle-xmark mt-0.5"></i><div><strong>Worker URL မှားနေပါသည် (404)</strong><br/>Worker Link ကို ပြန်စစ်ပါ။</div>`;
+        } else {
+          const errMsg = data.error || data.errors?.[0]?.message || `HTTP ${response.status}`;
+          result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/20';
+          result.innerHTML = `<i class="fa-solid fa-circle-xmark mt-0.5"></i><div><strong>မအောင်မြင်ပါ</strong><br/>${escapeHtml(errMsg)}</div>`;
+        }
+      } catch (err) {
+        result.className = 'mt-3 p-3 rounded-xl text-xs flex items-start gap-2 bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/20';
+        result.innerHTML = `<i class="fa-solid fa-circle-xmark mt-0.5"></i><div><strong>Network / CORS Error</strong><br/>Worker URL မှန်မမှန်၊ Worker က CORS allow လုပ်မလုပ် စစ်ပါ။</div>`;
+      } finally {
+        result.classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-plug"></i> Test Connection';
+      }
+    }
+
+    // ============ Auto-refresh ============
+    function loadAutoRefreshSetting() {
+      const interval = localStorage.getItem('cf_pro_refresh_interval') || '0';
+      document.getElementById('autoRefreshSelect').value = interval;
+      setupAutoRefresh(parseInt(interval));
+    }
+
+    function saveAutoRefresh() {
+      const interval = document.getElementById('autoRefreshSelect').value;
+      localStorage.setItem('cf_pro_refresh_interval', interval);
+      setupAutoRefresh(parseInt(interval));
+      if (parseInt(interval) > 0) {
+        triggerToast(`Auto-refresh: every ${interval/1000}s`, "success");
+      } else {
+        triggerToast("Auto-refresh ပိတ်လိုက်ပါပြီ။", "success");
+      }
+    }
+
+    function setupAutoRefresh(intervalMs) {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      if (intervalMs > 0) {
+        autoRefreshTimer = setInterval(() => {
+          if (document.visibilityState === 'visible' && appWorkerUrl && globalToken && activeZoneId) {
+            fetchDnsRecords();
+          }
+        }, intervalMs);
+      }
+    }
+
+    // ============ Add / Remove Domain ============
     function addNewDomain() {
       const name = document.getElementById('newDomainName').value.trim();
       const id = document.getElementById('newZoneId').value.trim();
@@ -513,15 +643,13 @@
       updateDomainUI();
       triggerToast(`${name} ထည့်သွင်းပြီးပါပြီ။`, "success");
       
-      // Auto switch if first domain
       if (savedDomains.length === 1) {
         activeZoneId = id;
         document.getElementById('activeDomainSelect').value = id;
-        saveCoreSettings(); // trigger save and fetch
+        saveCoreSettings();
       }
     }
 
-    // Remove Domain
     function removeDomain(id) {
       if(!confirm("ဤ Domain ကို ဖျက်ရန် သေချာပါသလား?")) return;
       savedDomains = savedDomains.filter(d => d.id !== id);
@@ -538,7 +666,6 @@
       }
     }
 
-    // Update Domain UI (Dropdown & Tags)
     function updateDomainUI() {
       const select = document.getElementById('activeDomainSelect');
       const list = document.getElementById('savedDomainsList');
@@ -560,16 +687,25 @@
 
         const tag = document.createElement('div');
         tag.className = "flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 px-2.5 py-1 rounded-md text-xs transition";
-        tag.innerHTML = `
-          <span class="text-zinc-700 dark:text-zinc-300 font-medium">${domain.name}</span>
-          <button onclick="removeDomain('${domain.id}')" class="text-zinc-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400 ml-1 transition"><i class="fa-solid fa-xmark"></i></button>
-        `;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = "text-zinc-700 dark:text-zinc-300 font-medium";
+        nameSpan.textContent = domain.name;
+
+        const removeBtn = document.createElement('button');
+        removeBtn.className = "text-zinc-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400 ml-1 transition";
+        removeBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        removeBtn.addEventListener('click', () => removeDomain(domain.id));
+
+        tag.appendChild(nameSpan);
+        tag.appendChild(removeBtn);
         list.appendChild(tag);
       });
     }
 
     function switchDomain() {
       activeZoneId = document.getElementById('activeDomainSelect').value;
+      clearSelection();
       if (!activeZoneId) {
         dnsRecords = [];
         displayRecords();
@@ -594,13 +730,14 @@
         updateDomainUI();
         checkSetupState();
         dnsRecords = [];
+        clearSelection();
         displayRecords();
         toggleSettings();
         triggerToast("Data အားလုံး ဖျက်ပစ်ပြီးပါပြီ။", "success");
       }
     }
 
-    // Pagination Fetcher
+    // ============ Fetch Records ============
     async function fetchDnsRecords() {
       if (!appWorkerUrl || !globalToken || !activeZoneId) return;
 
@@ -653,6 +790,9 @@
 
         if (!hasError) {
           dnsRecords = allFetchedRecords;
+          // Remove selections for records no longer present
+          const existingIds = new Set(dnsRecords.map(r => r.id));
+          selectedIds.forEach(id => { if (!existingIds.has(id)) selectedIds.delete(id); });
           populateFilterDropdown();
           displayRecords();
           updateConnectionStatus("Active", "cyan");
@@ -671,11 +811,19 @@
       const currentVal = filter.value;
       const types = [...new Set(dnsRecords.map(r => r.type))].sort();
       
-      filter.innerHTML = '<option value="ALL">All Types</option>';
+      filter.innerHTML = '';
+      const allOpt = document.createElement('option');
+      allOpt.value = 'ALL';
+      allOpt.textContent = 'All Types';
+      filter.appendChild(allOpt);
+
       types.forEach(t => {
-        filter.innerHTML += `<option value="${t}">${t}</option>`;
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        filter.appendChild(opt);
       });
-      // restore selection if still exists
+
       if(types.includes(currentVal)) filter.value = currentVal;
     }
 
@@ -689,6 +837,13 @@
       else dot.classList.add('bg-zinc-400', 'dark:bg-zinc-600');
     }
 
+    // ============ Debounced Search ============
+    function debouncedSearch() {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(displayRecords, 250);
+    }
+
+    // ============ Display Records ============
     function displayRecords() {
       const tableBody = document.getElementById('dnsTableBody');
       const emptyState = document.getElementById('emptyState');
@@ -711,6 +866,8 @@
 
       if (filtered.length === 0) {
         emptyState.classList.remove('hidden');
+        updateSelectAllCheckbox(filtered);
+        updateBulkBar();
         return;
       }
 
@@ -720,38 +877,71 @@
         const row = document.createElement('tr');
         row.className = 'hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition group/row';
         
-        let proxyIcon = record.proxied 
+        const proxyIcon = record.proxied 
           ? `<i class="fa-solid fa-cloud text-orange-500 group-hover/row:drop-shadow-[0_0_5px_rgba(249,115,22,0.8)] transition" title="Proxied"></i>` 
           : `<i class="fa-solid fa-cloud text-zinc-300 dark:text-zinc-700" title="DNS Only"></i>`;
 
+        const safeType = escapeHtml(record.type);
+        const safeName = escapeHtml(record.name);
+        const safeContent = escapeHtml(record.content);
+        const safeId = escapeHtml(record.id);
+        const isChecked = selectedIds.has(record.id);
+
         row.innerHTML = `
-          <td class="py-3 px-5">
-            <span class="text-xs font-bold ${getTypeTextColor(record.type)}">${record.type}</span>
+          <td class="py-3 px-3">
+            <label class="cursor-pointer inline-flex items-center">
+              <input type="checkbox" class="row-checkbox checkbox-custom sr-only" data-id="${safeId}" ${isChecked ? 'checked' : ''}>
+              <span class="checkbox-box w-4 h-4 border-2 border-zinc-400 dark:border-zinc-600 rounded flex items-center justify-center transition"></span>
+            </label>
           </td>
-          <td class="py-3 px-5 text-zinc-800 dark:text-zinc-200 font-medium">
+          <td class="py-3 px-3">
+            <span class="text-xs font-bold ${getTypeTextColor(record.type)}">${safeType}</span>
+          </td>
+          <td class="py-3 px-3 text-zinc-800 dark:text-zinc-200 font-medium">
             <div class="flex items-center gap-2 group/btn">
-              <span class="break-all">${record.name}</span>
-              <button onclick="copyToClipboard('${record.name}')" class="text-zinc-400 dark:text-zinc-600 hover:text-cyan-600 dark:hover:text-cyan-400 opacity-0 group-hover/btn:opacity-100 transition"><i class="fa-regular fa-copy text-xs"></i></button>
+              <span class="break-all">${safeName}</span>
+              <button class="copy-btn text-zinc-400 dark:text-zinc-600 hover:text-cyan-600 dark:hover:text-cyan-400 opacity-0 group-hover/btn:opacity-100 transition" data-copy="${safeName}">
+                <i class="fa-regular fa-copy text-xs"></i>
+              </button>
             </div>
           </td>
-          <td class="py-3 px-5 text-zinc-500 dark:text-zinc-400 font-mono text-xs">
+          <td class="py-3 px-3 text-zinc-500 dark:text-zinc-400 font-mono text-xs">
             <div class="flex items-center gap-2 group/btn">
-              <span class="break-all line-clamp-2" title="${record.content}">${record.content}</span>
-              <button onclick="copyToClipboard('${record.content}')" class="text-zinc-400 dark:text-zinc-600 hover:text-indigo-600 dark:hover:text-indigo-400 opacity-0 group-hover/btn:opacity-100 transition"><i class="fa-regular fa-copy text-[11px]"></i></button>
+              <span class="break-all line-clamp-2" title="${safeContent}">${safeContent}</span>
+              <button class="copy-btn text-zinc-400 dark:text-zinc-600 hover:text-indigo-600 dark:hover:text-indigo-400 opacity-0 group-hover/btn:opacity-100 transition" data-copy="${safeContent}">
+                <i class="fa-regular fa-copy text-[11px]"></i>
+              </button>
             </div>
           </td>
-          <td class="py-3 px-5 text-center text-lg">${proxyIcon}</td>
-          <td class="py-3 px-5 text-right space-x-1 whitespace-nowrap">
-            <button onclick="editRecord('${record.id}')" class="text-zinc-400 dark:text-zinc-500 hover:text-cyan-600 dark:hover:text-cyan-400 p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded transition" title="Edit">
+          <td class="py-3 px-3 text-center text-lg">${proxyIcon}</td>
+          <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
+            <button class="edit-btn text-zinc-400 dark:text-zinc-500 hover:text-cyan-600 dark:hover:text-cyan-400 p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded transition" data-id="${safeId}" title="Edit">
               <i class="fa-regular fa-pen-to-square"></i>
             </button>
-            <button onclick="deleteRecord('${record.id}')" class="text-zinc-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400 p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded transition" title="Delete">
+            <button class="delete-btn text-zinc-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400 p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded transition" data-id="${safeId}" title="Delete">
               <i class="fa-regular fa-trash-can"></i>
             </button>
           </td>
         `;
         tableBody.appendChild(row);
       });
+
+      // Attach listeners
+      tableBody.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => copyToClipboard(btn.dataset.copy));
+      });
+      tableBody.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', () => editRecord(btn.dataset.id));
+      });
+      tableBody.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteRecord(btn.dataset.id));
+      });
+      tableBody.querySelectorAll('.row-checkbox').forEach(cb => {
+        cb.addEventListener('change', () => toggleRowSelection(cb.dataset.id, cb.checked));
+      });
+
+      updateSelectAllCheckbox(filtered);
+      updateBulkBar();
     }
 
     function getTypeTextColor(type) {
@@ -767,6 +957,244 @@
       return colors[type] || 'text-zinc-500 dark:text-zinc-400';
     }
 
+    // ============ Selection Logic ============
+    function toggleRowSelection(id, checked) {
+      if (checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+      updateBulkBar();
+      updateSelectAllCheckbox(getFilteredRecords());
+    }
+
+    function toggleSelectAll() {
+      const selectAll = document.getElementById('selectAllCheckbox').checked;
+      const filtered = getFilteredRecords();
+      if (selectAll) {
+        filtered.forEach(r => selectedIds.add(r.id));
+      } else {
+        filtered.forEach(r => selectedIds.delete(r.id));
+      }
+      // Re-render checkboxes
+      document.querySelectorAll('.row-checkbox').forEach(cb => {
+        cb.checked = selectedIds.has(cb.dataset.id);
+      });
+      updateBulkBar();
+    }
+
+    function getFilteredRecords() {
+      const filter = document.getElementById('filterType').value;
+      const searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+      let filtered = filter === 'ALL' ? dnsRecords : dnsRecords.filter(r => r.type === filter);
+      if (searchQuery) {
+        filtered = filtered.filter(record => 
+          record.name.toLowerCase().includes(searchQuery) || 
+          record.content.toLowerCase().includes(searchQuery)
+        );
+      }
+      return filtered;
+    }
+
+    function updateSelectAllCheckbox(filtered) {
+      const selectAll = document.getElementById('selectAllCheckbox');
+      if (filtered.length === 0) {
+        selectAll.checked = false;
+        selectAll.indeterminate = false;
+        return;
+      }
+      const selectedInFiltered = filtered.filter(r => selectedIds.has(r.id)).length;
+      if (selectedInFiltered === 0) {
+        selectAll.checked = false;
+        selectAll.indeterminate = false;
+      } else if (selectedInFiltered === filtered.length) {
+        selectAll.checked = true;
+        selectAll.indeterminate = false;
+      } else {
+        selectAll.checked = false;
+        selectAll.indeterminate = true;
+      }
+    }
+
+    function updateBulkBar() {
+      const bar = document.getElementById('bulkActions');
+      const count = selectedIds.size;
+      document.getElementById('bulkCount').textContent = `${count} selected`;
+      if (count > 0) {
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function clearSelection() {
+      selectedIds.clear();
+      document.querySelectorAll('.row-checkbox').forEach(cb => { cb.checked = false; });
+      document.getElementById('selectAllCheckbox').checked = false;
+      document.getElementById('selectAllCheckbox').indeterminate = false;
+      updateBulkBar();
+    }
+
+    // ============ Bulk Delete ============
+    async function bulkDelete() {
+      const count = selectedIds.size;
+      if (count === 0) return;
+      if (!confirm(`Record ${count} ခုကို ဖျက်ရန် သေချာပါသလား?`)) return;
+      if (!appWorkerUrl || !globalToken || !activeZoneId) return;
+
+      const ids = Array.from(selectedIds);
+      const bar = document.getElementById('bulkActions');
+      const originalContent = bar.innerHTML;
+      
+      let successCount = 0;
+      let failCount = 0;
+
+      bar.innerHTML = `<span class="text-white text-sm font-medium"><i class="fa-solid fa-spinner animate-spin mr-2"></i> Deleting 0 / ${count}...</span>`;
+
+      for (let i = 0; i < ids.length; i++) {
+        try {
+          const response = await fetch(`${appWorkerUrl}/records/${ids[i]}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': `Bearer ${globalToken}`,
+              'X-Zone-Id': activeZoneId
+            }
+          });
+          if (response.ok) successCount++;
+          else failCount++;
+        } catch (err) {
+          failCount++;
+        }
+        const span = bar.querySelector('span');
+        if (span) span.innerHTML = `<i class="fa-solid fa-spinner animate-spin mr-2"></i> Deleting ${i+1} / ${count}...`;
+      }
+
+      bar.innerHTML = originalContent;
+      clearSelection();
+      
+      if (failCount === 0) {
+        triggerToast(`${successCount} record(s) ဖျက်ပြီးပါပြီ။`, "success");
+      } else {
+        triggerToast(`${successCount} ခု အောင်မြင်၊ ${failCount} ခု မအောင်မြင်ပါ။`, "error");
+      }
+      fetchDnsRecords();
+    }
+
+    // ============ Import / Export ============
+    function exportRecords() {
+      if (dnsRecords.length === 0) return triggerToast("Export လုပ်ရန် Record မရှိပါ။", "error");
+      
+      const activeDomain = savedDomains.find(d => d.id === activeZoneId);
+      const exportData = {
+        exported_at: new Date().toISOString(),
+        domain: activeDomain?.name || "",
+        zone_id: activeZoneId,
+        record_count: dnsRecords.length,
+        records: dnsRecords.map(r => ({
+          type: r.type,
+          name: r.name,
+          content: r.content,
+          ttl: r.ttl,
+          proxied: r.proxied || false,
+          priority: r.priority,
+          comment: r.comment
+        }))
+      };
+
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const domainName = (activeDomain?.name || 'zone').replace(/[^a-z0-9.-]/gi, '_');
+      const date = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `dns-backup-${domainName}-${date}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      
+      triggerToast(`${dnsRecords.length} records export လုပ်ပြီးပါပြီ။`, "success");
+    }
+
+    async function importRecords(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      
+      event.target.value = '';   // reset input so same file can be re-picked
+      
+      if (!appWorkerUrl || !globalToken || !activeZoneId) {
+        return triggerToast("Import မလုပ်ခင် Zone တစ်ခု ရွေးပါ။", "error");
+      }
+
+      let importData;
+      try {
+        const text = await file.text();
+        importData = JSON.parse(text);
+      } catch (err) {
+        return triggerToast("JSON ဖိုင် မမှန်ပါ။ Format ကို စစ်ပါ။", "error");
+      }
+
+      const records = Array.isArray(importData) ? importData : importData.records;
+      if (!Array.isArray(records) || records.length === 0) {
+        return triggerToast("Import လုပ်ရန် records မရှိပါ။", "error");
+      }
+
+      const confirmed = confirm(`Record ${records.length} ခုကို ဤ Zone သို့ ထည့်မည်။ သေချာပါသလား?\n\n(Record တူရှိပြီးသားဖြစ်ရင် တူတဲ့ record တွေ ထပ်ဖြစ်နိုင်ပါတယ်)`);
+      if (!confirmed) return;
+
+      let successCount = 0;
+      let failCount = 0;
+      const errors = [];
+
+      const btn = document.querySelector('[title="Import JSON"]');
+      const originalBtnHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i>';
+
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (!r.type || !r.name || !r.content) { failCount++; continue; }
+
+        const payload = {
+          type: r.type,
+          name: r.name,
+          content: r.content,
+          ttl: r.ttl || 1
+        };
+        if (['A', 'AAAA', 'CNAME'].includes(r.type)) payload.proxied = r.proxied || false;
+        if (r.type === 'MX') payload.priority = r.priority || 10;
+
+        try {
+          const response = await fetch(`${appWorkerUrl}/records`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${globalToken}`,
+              'X-Zone-Id': activeZoneId,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok) successCount++;
+          else {
+            failCount++;
+            if (errors.length < 3) errors.push(`${r.name}: ${data.error || response.status}`);
+          }
+        } catch (err) {
+          failCount++;
+        }
+        btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> ${i+1}/${records.length}`;
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = originalBtnHtml;
+
+      if (failCount === 0) {
+        triggerToast(`${successCount} record(s) import လုပ်ပြီးပါပြီ။`, "success");
+      } else {
+        triggerToast(`${successCount} ခု အောင်မြင်၊ ${failCount} ခု မအောင်မြင်${errors.length ? ' (' + errors[0] + ')' : ''}`, "error");
+      }
+      fetchDnsRecords();
+    }
+
+    // ============ Form Logic ============
     function adjustFormFields() {
       const type = document.getElementById('recordType').value;
       const lbl = document.getElementById('contentLabel');
@@ -862,6 +1290,7 @@
         });
         const data = await response.json();
         if (response.ok) {
+          selectedIds.delete(id);
           triggerToast("Record deleted.", 'success');
           fetchDnsRecords();
         } else {
@@ -882,7 +1311,6 @@
       document.getElementById('recordContent').value = record.content;
       document.getElementById('recordTtl').value = record.ttl;
       
-      // Load proxy status (or default to false)
       document.getElementById('recordProxy').checked = record.proxied || false;
       if (record.priority !== undefined) document.getElementById('recordPriority').value = record.priority;
 
@@ -892,15 +1320,12 @@
       document.getElementById('submitBtn').className = "w-full mt-4 bg-amber-600 hover:bg-amber-500 text-white font-medium py-3 rounded-xl transition duration-150 shadow-lg shadow-amber-600/20 active:scale-[0.98]";
       document.getElementById('cancelEditBtn').classList.remove('hidden');
 
-      // Add small timeout to ensure UI updates before scrolling
       setTimeout(() => document.getElementById('dnsForm').scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
     }
 
     function resetForm() {
       document.getElementById('editRecordId').value = "";
       document.getElementById('dnsForm').reset();
-      
-      // Auto off proxy when reset
       document.getElementById('recordProxy').checked = false;
       
       document.getElementById('formTitle').innerHTML = `<span class="bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 p-1.5 rounded-lg"><i class="fa-solid fa-pen-nib"></i></span> Add Record`;
@@ -943,6 +1368,7 @@
       setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 200);
     }
 
+    // ============ Toast / Copy / Status ============
     function triggerToast(message, type = 'success') {
       const container = document.getElementById('toastContainer');
       const isSuccess = type === 'success';
@@ -951,7 +1377,7 @@
       
       const toast = document.createElement('div');
       toast.className = `flex items-center gap-3 p-3 rounded-xl border ${bgColor} shadow-xl transition-all duration-300 transform translate-y-4 opacity-0 pointer-events-auto`;
-      toast.innerHTML = `<i class="fa-solid ${icon} shrink-0"></i><span class="text-sm font-medium flex-1">${message}</span>`;
+      toast.innerHTML = `<i class="fa-solid ${icon} shrink-0"></i><span class="text-sm font-medium flex-1">${escapeHtml(message)}</span>`;
       
       container.appendChild(toast);
       requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
@@ -978,12 +1404,13 @@
     function showStatus(msg, type) {
       const box = document.getElementById('statusMessage');
       box.classList.remove('hidden', 'bg-cyan-100', 'dark:bg-cyan-500/10', 'text-cyan-700', 'dark:text-cyan-400', 'border-cyan-200', 'dark:border-cyan-500/20', 'bg-red-100', 'dark:bg-red-500/10', 'text-red-700', 'dark:text-red-400', 'border-red-200', 'dark:border-red-500/20');
+      const safeMsg = escapeHtml(msg);
       if(type === 'success') {
         box.classList.add('bg-cyan-100', 'dark:bg-cyan-500/10', 'text-cyan-700', 'dark:text-cyan-400', 'border-cyan-200', 'dark:border-cyan-500/20');
-        box.innerHTML = `<i class="fa-solid fa-check-circle"></i> <span>${msg}</span>`;
+        box.innerHTML = `<i class="fa-solid fa-check-circle"></i> <span>${safeMsg}</span>`;
       } else {
         box.classList.add('bg-red-100', 'dark:bg-red-500/10', 'text-red-700', 'dark:text-red-400', 'border-red-200', 'dark:border-red-500/20');
-        box.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <span>${msg}</span>`;
+        box.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <span>${safeMsg}</span>`;
       }
       setTimeout(() => box.classList.add('hidden'), 5000);
     }
